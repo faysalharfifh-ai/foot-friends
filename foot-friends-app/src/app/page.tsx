@@ -30,6 +30,28 @@ const CRITERIA: Array<{ key: "atk" | "def" | "tpl" | "amb" | "stm"; label: strin
   { key: "stm", label: "Stamina" },
 ];
 
+function PlayerAvatar({ name, isGk }: { name: string; isGk?: boolean }) {
+  const initials = name
+    .split(" ")
+    .map((n) => n[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+
+  return (
+    <div
+      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+        isGk
+          ? "bg-amber-500/20 text-amber-300 ring-1 ring-amber-400/50"
+          : "bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-400/40"
+      }`}
+    >
+      {initials}
+    </div>
+  );
+}
+
+
 export default function HomePage() {
   const supabase = useMemo(() => createClient(), []);
 
@@ -83,7 +105,7 @@ export default function HomePage() {
     );
     showToast("Winning team saved!");
   }
-  
+
   async function loadAll(uid: string) {
     const { data: prof } = await supabase
       .from("profiles")
@@ -299,11 +321,18 @@ export default function HomePage() {
     <main className="mx-auto max-w-4xl px-4 py-6 text-slate-100">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
         <div>
-          <h1 className="text-2xl font-bold">⚽ Foot Friends</h1>
-          <p className="text-xs text-slate-400">
-            {profile?.display_name} • {isEditor ? "🔓 Editor" : "👤 Player"}
-          </p>
-        </div>
+  <div className="flex items-center gap-3">
+    <img
+      src="/images/logo.png"
+      alt="Foot Friends"
+      className="h-10 w-10 rounded-full object-cover ring-2 ring-emerald-400/50"
+    />
+    <h1 className="text-xl font-bold tracking-tight text-white">Foot Friends</h1>
+  </div>
+  <p className="mt-1 text-xs text-slate-400">
+    {profile?.display_name} • {isEditor ? "🔓 Editor" : "👤 Player"}
+  </p>
+</div>
         <button
           onClick={() => supabase.auth.signOut()}
           className="rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-300 hover:bg-slate-800"
@@ -462,7 +491,10 @@ export default function HomePage() {
             return (
               <div key={p.id} className="rounded-2xl border border-slate-800 bg-slate-900 p-4">
                 <div className="mb-2 flex items-center justify-between">
-                  <strong>{p.name}</strong>
+                  <div className="flex items-center gap-2.5">
+  <PlayerAvatar name={p.name} isGk={p.is_gk} />
+  <strong>{p.name}</strong>
+</div>
                   <span className="text-xs text-amber-300">
                     Public avg: {publicAvg(p).toFixed(1)} {isEditor ? `• All: ${overallAvg(p).toFixed(1)}` : ""}
                   </span>
