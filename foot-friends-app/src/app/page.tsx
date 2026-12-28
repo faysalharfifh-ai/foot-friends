@@ -439,61 +439,54 @@ export default function HomePage() {
 
       {tab === "rate" && (
         <section className="space-y-3">
-          {players.map((p) => (
-            <div key={p.id} className="rounded-2xl border border-slate-800 bg-slate-900 p-4">
-              <div className="mb-2 flex items-center justify-between">
-                <strong>{p.name}</strong>
-                <span className="text-xs text-amber-300">
-                  Public avg: {publicAvg(p).toFixed(1)} {isEditor ? `• All: ${overallAvg(p).toFixed(1)}` : ""}
-                </span>
-              </div>
-              <div className="grid gap-2 sm:grid-cols-5">
-                {CRITERIA.map((c) => {
-                  const locked = Boolean(c.secret && !isEditor);
-                  const val = p[c.key];
-                  return (
-                    <div key={c.key} className="rounded-lg border border-slate-800 bg-slate-950 p-2">
-                      <div className="flex justify-between text-xs text-slate-400">
-                        <span>{c.label}</span>
-                        <span>{locked ? "🔒" : Number(val).toFixed(1)}</span>
+          {players.map((p) => {
+            const visibleCriteria = CRITERIA.filter((c) => !c.secret || isEditor);
+            return (
+              <div key={p.id} className="rounded-2xl border border-slate-800 bg-slate-900 p-4">
+                <div className="mb-2 flex items-center justify-between">
+                  <strong>{p.name}</strong>
+                  <span className="text-xs text-amber-300">
+                    Public avg: {publicAvg(p).toFixed(1)} {isEditor ? `• All: ${overallAvg(p).toFixed(1)}` : ""}
+                  </span>
+                </div>
+                <div className={`grid gap-2 ${isEditor ? "sm:grid-cols-5" : "sm:grid-cols-4"}`}>
+                  {visibleCriteria.map((c) => {
+                    const val = p[c.key];
+                    return (
+                      <div key={c.key} className="rounded-lg border border-slate-800 bg-slate-950 p-2">
+                        <div className="flex justify-between text-xs text-slate-400">
+                          <span>{c.label}</span>
+                          <span>{Number(val).toFixed(1)}</span>
+                        </div>
+                        <div className="mt-1 flex items-center gap-1">
+                          <input
+                            type="range"
+                            min={1}
+                            max={10}
+                            step={0.5}
+                            value={val}
+                            disabled={!isEditor}
+                            onChange={(e) => updatePlayerCriterion(p, c.key, Number(e.target.value))}
+                            className="w-full"
+                          />
+                          <input
+                            type="number"
+                            min={1}
+                            max={10}
+                            step={0.1}
+                            value={Number(val).toFixed(1)}
+                            disabled={!isEditor}
+                            onChange={(e) => updatePlayerCriterion(p, c.key, Number(e.target.value))}
+                            className="w-14 rounded border border-slate-700 bg-slate-900 px-1 py-0.5 text-center text-xs"
+                          />
+                        </div>
                       </div>
-                      <div className="mt-1 flex items-center gap-1">
-                        <input
-                          type="range"
-                          min={1}
-                          max={10}
-                          step={0.5}
-                          value={val}
-                          disabled={c.secret ? false : !isEditor}
-                          onChange={(e) => {
-                            const v = Number(e.target.value);
-                            if (c.key === "amb" && !isEditor) saveAmbianceVote(p.id, v);
-                            else updatePlayerCriterion(p, c.key, v);
-                          }}
-                          className="w-full"
-                        />
-                        <input
-                          type="number"
-                          min={1}
-                          max={10}
-                          step={0.1}
-                          value={locked ? "" : Number(val).toFixed(1)}
-                          placeholder={locked ? "🔒" : ""}
-                          disabled={c.secret ? false : !isEditor}
-                          onChange={(e) => {
-                            const v = Number(e.target.value);
-                            if (c.key === "amb" && !isEditor) saveAmbianceVote(p.id, v);
-                            else updatePlayerCriterion(p, c.key, v);
-                          }}
-                          className="w-14 rounded border border-slate-700 bg-slate-900 px-1 py-0.5 text-center text-xs"
-                        />
-                      </div>
-                    </div>
-                  );
-                })}
+                    );
+                  })}
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </section>
       )}
 
