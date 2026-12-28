@@ -325,7 +325,7 @@ export default function HomePage() {
     <img
       src="/images/logo.png"
       alt="Foot Friends"
-      className="h-10 w-10 rounded-full object-cover ring-2 ring-emerald-400/50"
+      className="h-16 w-16 rounded-full object-cover ring-2 ring-emerald-400/50"
     />
     <h1 className="text-xl font-bold tracking-tight text-white">Foot Friends</h1>
   </div>
