@@ -13,6 +13,7 @@ type GameRow = {
   motm_player_id: number | null;
   alpha: number;
   applied_postgame: boolean;
+  winning_team?: "red" | "white" | "draw" | null;
 };
 
 type ProfileRow = {
@@ -66,6 +67,23 @@ export default function HomePage() {
     setTimeout(() => setToast(""), 2600);
   }
 
+  async function setGameWinner(gameId: number, winningTeam: "red" | "white" | "draw") {
+    const { error } = await supabase
+      .from("games")
+      .update({ winning_team: winningTeam })
+      .eq("id", gameId);
+
+    if (error) {
+      showToast(`Could not save winner: ${error.message}`);
+      return;
+    }
+
+    setGames((prev) =>
+      prev.map((g) => (g.id === gameId ? { ...g, winning_team: winningTeam } : g))
+    );
+    showToast("Winning team saved!");
+  }
+  
   async function loadAll(uid: string) {
     const { data: prof } = await supabase
       .from("profiles")
@@ -490,82 +508,118 @@ export default function HomePage() {
         </section>
       )}
 
-      {tab === "postgame" && (
-        <section className="space-y-4 rounded-2xl border border-slate-800 bg-slate-900 p-4">
-          <div className="flex flex-wrap gap-2">
-            <select
-              value={selectedGameId}
-              onChange={(e) => setSelectedGameId(e.target.value ? Number(e.target.value) : "")}
-              className="flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
-            >
-              <option value="">Select a confirmed game...</option>
-              {games.map((g) => (
-                <option key={g.id} value={g.id}>
-                  {g.title} ({g.played_on})
-                </option>
-              ))}
-            </select>
-            <select
-              value={motmId}
-              onChange={(e) => setMotmId(e.target.value ? Number(e.target.value) : "")}
-              className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
-            >
-              <option value="">🏆 Man of the Game...</option>
-              {gamePool.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
-          </div>
+      {tab === "postgame" && (() => {
+        const selectedGame = games.find((g) => g.id === Number(selectedGameId));
+        return (
+          <section className="space-y-4 rounded-2xl border border-slate-800 bg-slate-900 p-4">
+            <div className="flex flex-wrap gap-2">
+              <select
+                value={selectedGameId}
+                onChange={(e) => setSelectedGameId(e.target.value ? Number(e.target.value) : "")}
+                className="flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+              >
+                <option value="">Select a confirmed game...</option>
+                {games.map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.title} ({g.played_on})
+                    {g.winning_team
+                      ? ` • ${g.winning_team === "red" ? "Red won" : g.winning_team === "white" ? "White won" : "Draw"}`
+                      : ""}
+                  </option>
+                ))}
+              </select>
+              <select
+                value={motmId}
+                onChange={(e) => setMotmId(e.target.value ? Number(e.target.value) : "")}
+                className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+              >
+                <option value="">🏆 Man of the Game...</option>
+                {gamePool.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-950 p-3 text-sm">
-            <label className="flex items-center gap-2">
-              <span>Coefficient α:</span>
-              <input
-                type="number"
-                min={0.05}
-                max={0.7}
-                step={0.05}
-                value={alpha}
-                onChange={(e) => setAlpha(Number(e.target.value))}
-                className="w-20 rounded border border-slate-700 bg-slate-900 px-2 py-1"
-              />
-            </label>
-            {isEditor && (
-              <button onClick={applyPostGame} className="rounded-lg bg-emerald-500 px-4 py-2 font-bold text-slate-950">
-                Apply Game Ratings
-              </button>
-            )}
-          </div>
-
-          <div className="space-y-2">
-            {gamePool.map((p) => {
-              const current = starVotes[p.id] ?? 3;
-              return (
-                <div key={p.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-950 p-3">
-                  <span className="font-semibold">
-                    {p.name} {Number(motmId) === p.id ? "🏆" : ""}
-                  </span>
-                  <div className="flex gap-1">
-                    {[1, 2, 3, 4, 5].map((n) => (
+            {selectedGame && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-950 p-3 text-sm">
+                <span className="text-slate-300">Winning team:</span>
+                <div className="flex flex-wrap gap-2">
+                  {(["red", "white", "draw"] as const).map((result) => {
+                    const label =
+                      result === "red" ? "🔴 Red" : result === "white" ? "⚪ White" : "🤝 Draw";
+                    const active = selectedGame.winning_team === result;
+                    return (
                       <button
-                        key={n}
-                        onClick={() => saveStarVote(p.id, n)}
-                        className={`rounded-lg px-2.5 py-1 text-sm ${
-                          n <= current ? "bg-amber-400/20 text-amber-300 border border-amber-400" : "bg-slate-900 text-slate-500"
-                        }`}
+                        key={result}
+                        type="button"
+                        disabled={!isEditor || selectedGame.applied_postgame}
+                        onClick={() => setGameWinner(selectedGame.id, result)}
+                        className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
+                          active
+                            ? "border-emerald-400 bg-emerald-500/20 text-emerald-200"
+                            : "border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-500"
+                        } disabled:cursor-not-allowed disabled:opacity-50`}
                       >
-                        ★
+                        {label}
                       </button>
-                    ))}
-                  </div>
+                    );
+                  })}
                 </div>
-              );
-            })}
-          </div>
-        </section>
-      )}
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-950 p-3 text-sm">
+              <label className="flex items-center gap-2">
+                <span>Coefficient α:</span>
+                <input
+                  type="number"
+                  min={0.05}
+                  max={0.7}
+                  step={0.05}
+                  value={alpha}
+                  onChange={(e) => setAlpha(Number(e.target.value))}
+                  className="w-20 rounded border border-slate-700 bg-slate-900 px-2 py-1"
+                />
+              </label>
+              {isEditor && (
+                <button onClick={applyPostGame} className="rounded-lg bg-emerald-500 px-4 py-2 font-bold text-slate-950">
+                  Apply Game Ratings
+                </button>
+              )}
+            </div>
+
+            <div className="space-y-2">
+              {gamePool.map((p) => {
+                const current = starVotes[p.id] ?? 3;
+                return (
+                  <div key={p.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-950 p-3">
+                    <span className="font-semibold">
+                      {p.name} {Number(motmId) === p.id ? "🏆" : ""}
+                    </span>
+                    <div className="flex gap-1">
+                      {[1, 2, 3, 4, 5].map((n) => (
+                        <button
+                          key={n}
+                          onClick={() => saveStarVote(p.id, n)}
+                          className={`rounded-lg px-2.5 py-1 text-sm ${
+                            n <= current
+                              ? "border border-amber-400 bg-amber-400/20 text-amber-300"
+                              : "bg-slate-900 text-slate-500"
+                          }`}
+                        >
+                          ★
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        );
+      })()}
 
       {tab === "squad" && (
         <section className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900 p-4">
