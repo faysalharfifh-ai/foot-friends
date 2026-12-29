@@ -90,7 +90,7 @@ export default function HomePage() {
   const [authMsg, setAuthMsg] = useState("");
   const [userId, setUserId] = useState<string | null>(null);
   const [profile, setProfile] = useState<ProfileRow | null>(null);
-  const [tab, setTab] = useState<"match" | "rate" | "postgame" | "squad">("match");
+  const [tab, setTab] = useState<"match" | "rate" | "postgame" | "history" | "squad">("match");
   const [players, setPlayers] = useState<PlayerRating[]>([]);
   const [games, setGames] = useState<GameRow[]>([]);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
@@ -587,8 +587,8 @@ export default function HomePage() {
         </button>
       </header>
 
-      <nav className="my-4 grid grid-cols-4 gap-2 rounded-xl bg-slate-900 p-1.5">
-        {(["match", "rate", "postgame", "squad"] as const).map((t) => (
+      <nav className="my-4 grid grid-cols-5 gap-1.5 rounded-xl bg-slate-900 p-1.5">
+        {(["match", "rate", "postgame", "history", "squad"] as const).map((t) => (
           <button
             key={t}
             onClick={() => setTab(t)}
@@ -602,7 +602,9 @@ export default function HomePage() {
               ? "2. Ratings"
               : t === "postgame"
               ? "3. Post-Game"
-              : "4. Squad"}
+              : t === "history"
+              ? "4. History"
+              : "5. Squad"}
           </button>
         ))}
       </nav>
@@ -992,6 +994,97 @@ export default function HomePage() {
             </section>
           );
         })()}
+
+{tab === "history" && (
+        <section className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900 p-4">
+          <div className="flex items-center justify-between">
+            <h2 className="font-semibold">Game History</h2>
+            <span className="rounded-md bg-slate-800 px-2.5 py-1 text-xs text-slate-300">
+              {games.length} {games.length === 1 ? "game" : "games"}
+            </span>
+          </div>
+
+          {games.length === 0 ? (
+            <p className="text-sm text-slate-400">No games recorded yet.</p>
+          ) : (
+            <div className="space-y-2">
+              {games.map((g) => {
+                // Compute MOTM: use finalized motm_player_id, else fall back to community vote leader
+                let motmPlayerId = g.motm_player_id;
+                let isLiveLeader = false;
+
+                if (!motmPlayerId) {
+                  const counts: Record<number, number> = {};
+                  for (const row of motmVotesAll) {
+                    if (row.game_id === g.id) {
+                      counts[row.player_id] = (counts[row.player_id] ?? 0) + 1;
+                    }
+                  }
+                  let bestId: number | null = null;
+                  let bestCount = 0;
+                  for (const [pid, count] of Object.entries(counts)) {
+                    if (count > bestCount) {
+                      bestCount = count;
+                      bestId = Number(pid);
+                    }
+                  }
+                  if (bestId) {
+                    motmPlayerId = bestId;
+                    isLiveLeader = true;
+                  }
+                }
+
+                const motmPlayer = motmPlayerId
+                  ? players.find((p) => p.id === motmPlayerId)
+                  : null;
+
+                const resultLabel =
+                  g.winning_team === "red"
+                    ? "🔴 Red Won"
+                    : g.winning_team === "white"
+                    ? "⚪ White Won"
+                    : g.winning_team === "draw"
+                    ? "🤝 Draw"
+                    : "⏳ Pending";
+
+                const resultStyle =
+                  g.winning_team === "red"
+                    ? "border-red-500/40 bg-red-500/15 text-red-200"
+                    : g.winning_team === "white"
+                    ? "border-slate-300/40 bg-slate-200/15 text-slate-100"
+                    : g.winning_team === "draw"
+                    ? "border-amber-400/40 bg-amber-400/15 text-amber-200"
+                    : "border-slate-700 bg-slate-900 text-slate-400";
+
+                return (
+                  <div
+                    key={g.id}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-950 p-3.5"
+                  >
+                    <div>
+                      <div className="font-semibold text-white">{g.title}</div>
+                      <div className="text-xs text-slate-400">{g.played_on}</div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                      <span className={`rounded-lg border px-2.5 py-1 font-semibold ${resultStyle}`}>
+                        {resultLabel}
+                      </span>
+
+                      <span className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 font-semibold text-amber-200">
+                        🏆{" "}
+                        {motmPlayer
+                          ? `${motmPlayer.name}${isLiveLeader ? " (leading)" : ""}`
+                          : "No MOTM yet"}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      )}
 
       {tab === "squad" && (
         <section className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900 p-4">
